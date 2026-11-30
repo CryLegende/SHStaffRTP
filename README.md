@@ -18,6 +18,10 @@
 
 Utilisé sur : **Opale**.
 
+## Dépendances
+
+- Optionnelles : `SHNetwork` (mode réseau)
+
 ## Commandes
 
 | Commande | Alias | Description | Permission |
@@ -33,7 +37,8 @@ Utilisé sur : **Opale**.
 | `shstaffrtp.use` | Utiliser `/staffrtp`. | `op` |
 | `shstaffrtp.bypass` | Ne jamais être tiré au sort. | `op` |
 | `shstaffrtp.admin` | Toutes les sous-commandes de `/shstaffrtp`. | `op` |
-| `shstaffrtp.admin.reload` `.reset` | Une sous-commande de `/shstaffrtp`. | `op` |
+| `shstaffrtp.admin.reload` | `/shstaffrtp reload`. | `op` |
+| `shstaffrtp.admin.reset` | `/shstaffrtp reset`. | `op` |
 
 ## Plusieurs serveurs (SHNetwork)
 
