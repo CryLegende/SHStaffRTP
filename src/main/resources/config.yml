@@ -28,3 +28,6 @@ reseau:
   attente-reponse-ticks: 40
   # Temps laissé à l'arrivée sur l'autre serveur avant la téléportation, en ticks, le temps que les données du staff se chargent.
   delai-arrivee-ticks: 30
+  # Temps pendant lequel le serveur du joueur tiré attend l'arrivée du membre du staff, en secondes. Au-delà, le membre
+  # du staff arrive sans être téléporté au joueur.
+  attente-arrivee-secondes: 30

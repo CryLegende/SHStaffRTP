@@ -21,8 +21,10 @@ import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.ChatColor;
 import org.bukkit.util.StringUtil;
 
-import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,14 +41,20 @@ public class SHStaffRTP extends JavaPlugin implements Listener {
     // UUID et non Player : un objet Player gardé en mémoire survivrait à la déconnexion
     private final Set<UUID> previouslyTeleportedPlayers = new HashSet<>();
     private volatile Messages messages;
+    private volatile YamlConfiguration settings;
     /** Pont vers SHNetwork, ou null quand le mode réseau est dormant. */
     private StaffNetwork network;
 
     @Override
     public void onEnable() {
-        this.saveDefaultConfig();
+        try {
+            settings = read(this, "config.yml");
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().warning("config.yml illisible, valeurs du jar utilisées : " + e.getMessage());
+            settings = jarDefaults();
+        }
         // Crée messages.yml au premier démarrage, avec les textes de l'ancienne section messages: de config.yml
-        Messages.prepare(this);
+        Messages.prepare(this, settings);
         try {
             messages = Messages.load(this);
         } catch (IOException | InvalidConfigurationException e) {
@@ -66,7 +74,8 @@ public class SHStaffRTP extends JavaPlugin implements Listener {
      * ne sont résolues qu'ici : sans lui, rien n'est chargé et /staffrtp garde son fonctionnement d'origine.
      */
     private void enableNetwork() {
-        if (!getConfig().getBoolean("reseau.actif", true)) return;
+        YamlConfiguration config = settings;
+        if (!config.getBoolean("reseau.actif", true)) return;
         if (!Bukkit.getPluginManager().isPluginEnabled("SHNetwork")) return;
         try {
             network = ShNetworkStaffRtp.open(this, new StaffNetwork.Host() {
@@ -79,7 +88,8 @@ public class SHStaffRTP extends JavaPlugin implements Listener {
                 public void arrive(Player staff, Player target) {
                     teleportTo(staff, target);
                 }
-            }, getConfig().getLong("reseau.attente-reponse-ticks", 40L), getConfig().getLong("reseau.delai-arrivee-ticks", 30L));
+            }, config.getLong("reseau.attente-reponse-ticks", 40L), config.getLong("reseau.delai-arrivee-ticks", 30L),
+                config.getLong("reseau.attente-arrivee-secondes", 30L) * 1000L);
             getLogger().info("SHNetwork détecté : /staffrtp tire parmi les joueurs de tout le réseau.");
         } catch (RuntimeException | LinkageError e) {
             network = null;
@@ -234,14 +244,14 @@ public class SHStaffRTP extends JavaPlugin implements Listener {
     private void reload(CommandSender sender) {
         String file = "config.yml";
         try {
-            new YamlConfiguration().load(new File(getDataFolder(), file));
+            YamlConfiguration config = read(this, file);
             file = "messages.yml";
             Messages loaded = Messages.load(this);
             String json = loaded.get("teleportedTo");
             if (json != null) {
                 ComponentSerializer.parse(ChatColor.translateAlternateColorCodes('&', json));
             }
-            reloadConfig();
+            settings = config;
             messages = loaded;
             send(sender, "reloaded");
         } catch (IOException | InvalidConfigurationException | RuntimeException e) {
@@ -249,6 +259,34 @@ public class SHStaffRTP extends JavaPlugin implements Listener {
             getLogger().warning(file + " illisible, l'ancienne configuration reste active : " + error);
             send(sender, "reload-failed", "file", file, "error", error);
         }
+    }
+
+    /**
+     * Lit un fichier du plugin en y ajoutant les options nouvelles du jar. Une erreur YAML est levée telle que le
+     * fichier l'a donnée, sans le nom du fichier que FichierConfig y ajoute.
+     */
+    static YamlConfiguration read(JavaPlugin plugin, String name) throws IOException, InvalidConfigurationException {
+        try {
+            return FichierConfig.charger(plugin, name);
+        } catch (InvalidConfigurationException e) {
+            if (e.getCause() instanceof InvalidConfigurationException cause) {
+                throw cause;
+            }
+            throw e;
+        }
+    }
+
+    /** config.yml du jar seul, quand le fichier du serveur est illisible au démarrage. */
+    private YamlConfiguration jarDefaults() {
+        YamlConfiguration empty = new YamlConfiguration();
+        try (InputStream in = getResource("config.yml")) {
+            if (in != null) {
+                empty.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+            }
+        } catch (IOException ignored) {
+            // les valeurs écrites dans le code s'appliquent
+        }
+        return empty;
     }
 
     private void send(CommandSender sender, String key, String... pairs) {

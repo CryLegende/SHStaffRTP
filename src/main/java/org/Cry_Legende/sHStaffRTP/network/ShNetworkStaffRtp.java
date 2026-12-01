@@ -35,7 +35,6 @@ public final class ShNetworkStaffRtp implements StaffNetwork, Listener {
 
     private static final String ASK = "staffrtp.demande";
     private static final String ANSWER = "staffrtp.reponse";
-    private static final long EXPECTED_MS = 30_000L;
 
     private record Expected(UUID target, long until) {
     }
@@ -45,25 +44,27 @@ public final class ShNetworkStaffRtp implements StaffNetwork, Listener {
     private final Host host;
     private final long answerTicks;
     private final long arrivalTicks;
+    private final long expectedMillis;
     /** Demandes en attente de réponse. */
     private final Map<String, Consumer<Boolean>> waiting = new ConcurrentHashMap<>();
     /** Visites acceptées ici, attendues à l'arrivée du membre du staff. */
     private final Map<UUID, Expected> expected = new ConcurrentHashMap<>();
 
-    private ShNetworkStaffRtp(JavaPlugin plugin, Host host, long answerTicks, long arrivalTicks) {
+    private ShNetworkStaffRtp(JavaPlugin plugin, Host host, long answerTicks, long arrivalTicks, long expectedMillis) {
         this.plugin = plugin;
         this.api = SHNetworkAPI.get();
         this.host = host;
         this.answerTicks = answerTicks;
         this.arrivalTicks = arrivalTicks;
+        this.expectedMillis = expectedMillis;
         api.subscribe(ASK, this::onAsk, true);
         api.subscribe(ANSWER, this::onAnswer, true);
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     /** Point d'entrée : le plugin ne résout cette classe qu'à cet appel, donc jamais sans SHNetwork. */
-    public static StaffNetwork open(JavaPlugin plugin, Host host, long answerTicks, long arrivalTicks) {
-        return new ShNetworkStaffRtp(plugin, host, answerTicks, arrivalTicks);
+    public static StaffNetwork open(JavaPlugin plugin, Host host, long answerTicks, long arrivalTicks, long expectedMillis) {
+        return new ShNetworkStaffRtp(plugin, host, answerTicks, arrivalTicks, expectedMillis);
     }
 
     @Override
@@ -113,7 +114,7 @@ public final class ShNetworkStaffRtp implements StaffNetwork, Listener {
         Player target = Bukkit.getPlayer(targetId);
         boolean ok = target != null && host.accepts(target);
         if (ok) {
-            expected.put(staff, new Expected(targetId, now + EXPECTED_MS));
+            expected.put(staff, new Expected(targetId, now + expectedMillis));
         }
         JsonObject answer = new JsonObject();
         answer.addProperty("id", o.get("id").getAsString());
