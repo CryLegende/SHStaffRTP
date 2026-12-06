@@ -1,7 +1,7 @@
 name: SHStaffRTP
 version: '${project.version}'
 main: org.Cry_Legende.sHStaffRTP.SHStaffRTP
-api-version: '1.20'
+api-version: '1.21'
 author: Cry_Legende
 description: "/staffrtp : téléporte un membre du staff vers un joueur connecté qu'il n'a pas encore visité."
 # SHNetwork est facultatif : sans lui, /staffrtp ne tire que parmi les joueurs de ce serveur.
